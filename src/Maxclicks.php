@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Maxclicks;
+
+use Maxclicks\Http\HttpClient;
+use Maxclicks\Http\Request;
+use Maxclicks\Models\Me;
+use Maxclicks\Resources\AttributesResource;
+use Maxclicks\Resources\EmailsResource;
+use Maxclicks\Resources\EventsResource;
+use Maxclicks\Resources\FormsResource;
+use Maxclicks\Resources\RecordsResource;
+use Maxclicks\Resources\SchemasResource;
+use Maxclicks\Resources\SuppressionsResource;
+use Maxclicks\Resources\TemplatesResource;
+use Maxclicks\Resources\WebhooksResource;
+use Maxclicks\Resources\WorkflowsResource;
+
+/**
+ * The maxclicks Public API v1 client.
+ *
+ * ```php
+ * use Maxclicks\Maxclicks;
+ *
+ * $mc = new Maxclicks('sk_live_...');
+ * $me = $mc->me();
+ * $contact = $mc->records->upsert('students', ['email' => 'a@b.com', 'firstName' => 'Ada']);
+ * foreach ($mc->records->list('students') as $record) {
+ *     echo $record->id();
+ * }
+ * ```
+ */
+final class Maxclicks
+{
+    /** Read access to the space's schemas. */
+    public readonly SchemasResource $schemas;
+    /** Read access to a schema's attributes. */
+    public readonly AttributesResource $attributes;
+    /** Contact and object record CRUD. */
+    public readonly RecordsResource $records;
+    /** Email suppression list management (admin key). */
+    public readonly SuppressionsResource $suppressions;
+    /** Fire and read trigger events. */
+    public readonly EventsResource $events;
+    /** Send stored templates. */
+    public readonly TemplatesResource $templates;
+    /** Manage outgoing webhooks. */
+    public readonly WebhooksResource $webhooks;
+    /** Trigger workflows through incoming-webhook steps. */
+    public readonly WorkflowsResource $workflows;
+    /** Public form submission and double opt-in confirmation. */
+    public readonly FormsResource $forms;
+    /** Email recipient actions (one-click unsubscribe). */
+    public readonly EmailsResource $emails;
+
+    public readonly Config $config;
+
+    private readonly HttpClient $http;
+
+    /**
+     * @param Config|array<string, mixed>|string|null $options A {@see Config}, an options array, a bare API key
+     *                                                          string, or null to read `MAXCLICKS_API_KEY` from the
+     *                                                          environment.
+     */
+    public function __construct(Config|array|string|null $options = null)
+    {
+        $this->config = $options instanceof Config ? $options : Config::fromOptions($options ?? []);
+        $this->http = new HttpClient($this->config);
+
+        $this->schemas = new SchemasResource($this->http);
+        $this->attributes = new AttributesResource($this->http);
+        $this->records = new RecordsResource($this->http);
+        $this->suppressions = new SuppressionsResource($this->http);
+        $this->events = new EventsResource($this->http);
+        $this->templates = new TemplatesResource($this->http);
+        $this->webhooks = new WebhooksResource($this->http);
+        $this->workflows = new WorkflowsResource($this->http);
+        $this->forms = new FormsResource($this->http);
+        $this->emails = new EmailsResource($this->http);
+    }
+
+    /** Identifies the calling API key: the key, its owner, the bound space, and the caller's role. */
+    public function me(): Me
+    {
+        /** @var array<string, mixed> $data */
+        $data = $this->http->request(new Request(method: 'GET', path: '/me'));
+
+        return Me::fromArray($data);
+    }
+}

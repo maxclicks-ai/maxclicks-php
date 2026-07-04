@@ -1,0 +1,14 @@
+parameters:
+    level: 8
+    paths:
+        - src
+    excludePaths:
+        # The thin Laravel bridge leans on framework container magic (array
+        # access on the config repository, facade forwarding) that static
+        # analysis cannot cleanly type. It is covered by Laravel itself.
+        - src/Laravel
+    treatPhpDocTypesAsCertain: false
+    reportUnmatchedIgnoredErrors: false
+    ignoreErrors:
+        -
+            identifier: missingType.iterableValue

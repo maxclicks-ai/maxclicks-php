@@ -1,0 +1,64 @@
+{
+    "name": "maxclicks/maxclicks-php",
+    "description": "Official PHP + Laravel SDK for the maxclicks Public API v1.",
+    "keywords": ["maxclicks", "email", "crm", "marketing", "automation", "sdk", "laravel", "api"],
+    "homepage": "https://maxclicks.ai",
+    "license": "MIT",
+    "type": "library",
+    "authors": [
+        {
+            "name": "maxclicks",
+            "email": "support@maxclicks.ai",
+            "homepage": "https://maxclicks.ai"
+        }
+    ],
+    "require": {
+        "php": "^8.1",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.0",
+        "psr/http-message": "^1.1 || ^2.0",
+        "php-http/discovery": "^1.19"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^10.5",
+        "phpstan/phpstan": "^1.11",
+        "friendsofphp/php-cs-fixer": "^3.52",
+        "nyholm/psr7": "^1.8",
+        "illuminate/support": "^10.0 || ^11.0",
+        "illuminate/config": "^10.0 || ^11.0",
+        "illuminate/contracts": "^10.0 || ^11.0"
+    },
+    "suggest": {
+        "guzzlehttp/guzzle": "A PSR-18 HTTP client used as the default transport when installed (^7.5).",
+        "nyholm/psr7": "A lightweight PSR-7 / PSR-17 implementation for request and stream factories.",
+        "illuminate/support": "Required only when using the bundled Laravel service provider and facade."
+    },
+    "autoload": {
+        "psr-4": {
+            "Maxclicks\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Maxclicks\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Maxclicks\\Laravel\\MaxclicksServiceProvider"
+            ],
+            "aliases": {
+                "Maxclicks": "Maxclicks\\Laravel\\Maxclicks"
+            }
+        }
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "php-http/discovery": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
