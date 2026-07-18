@@ -251,7 +251,7 @@ final class HttpClient
             'Accept' => 'application/json',
             'User-Agent' => $clientId,
             'X-Maxclicks-Client' => $clientId,
-        ], $this->config->defaultHeaders);
+        ], $this->config->defaultHeaders, $request->headers);
 
         if ($request->auth) {
             if ($this->config->apiKey === null || $this->config->apiKey === '') {

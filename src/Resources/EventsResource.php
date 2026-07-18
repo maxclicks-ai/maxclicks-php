@@ -10,6 +10,8 @@ use Maxclicks\Http\Request;
 use Maxclicks\Models\BatchFireResult;
 use Maxclicks\Models\Event;
 use Maxclicks\Models\FireResult;
+use Maxclicks\Pagination\CursorPage;
+use Maxclicks\Pagination\CursorPaginator;
 use Maxclicks\Support\Coerce;
 
 /** Fire trigger events and read them back. */
@@ -17,6 +19,42 @@ final class EventsResource
 {
     public function __construct(private readonly HttpClient $http)
     {
+    }
+
+    /**
+     * Lists events of one event schema over a time range, newest first. Uses cursor
+     * pagination: iterate the returned {@see CursorPage} to walk every event. A time
+     * range wider than 90 days is clamped with a warning.
+     *
+     * @param string      $schema The event schema id or slug (required).
+     * @param string|null $from   ISO 8601 start; defaults to 7 days before `to`.
+     * @param string|null $to     ISO 8601 end; defaults to now.
+     * @param string|null $cursor An opaque cursor from a prior page's `nextCursor`.
+     * @return CursorPage<Event>
+     */
+    public function list(
+        string $schema,
+        ?string $from = null,
+        ?string $to = null,
+        ?string $cursor = null,
+        ?int $limit = null,
+    ): CursorPage {
+        return CursorPaginator::fetch(
+            $this->http,
+            static fn (?string $pageCursor): Request => new Request(
+                method: 'GET',
+                path: '/events',
+                query: [
+                    'schema' => $schema,
+                    'from' => $from,
+                    'to' => $to,
+                    'cursor' => $pageCursor,
+                    'limit' => $limit,
+                ],
+            ),
+            static fn (array $item): Event => Event::fromArray($item),
+            $cursor,
+        );
     }
 
     /**

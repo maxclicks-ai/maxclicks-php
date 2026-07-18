@@ -13,7 +13,9 @@ final class Suppression
         public readonly string $communicationChannel,
         public readonly string $reason,
         public readonly ?string $notes,
-        public readonly int $affectedContactCount,
+        public readonly string $scope,
+        public readonly string $identifierHash,
+        public readonly ?int $affectedContactCount,
     ) {
     }
 
@@ -26,7 +28,9 @@ final class Suppression
             communicationChannel: (string) ($data['communicationChannel'] ?? 'email'),
             reason: (string) ($data['reason'] ?? ''),
             notes: isset($data['notes']) ? (string) $data['notes'] : null,
-            affectedContactCount: (int) ($data['affectedContactCount'] ?? 0),
+            scope: (string) ($data['scope'] ?? ''),
+            identifierHash: (string) ($data['identifierHash'] ?? ''),
+            affectedContactCount: isset($data['affectedContactCount']) ? (int) $data['affectedContactCount'] : null,
         );
     }
 }

@@ -20,6 +20,8 @@ final class Request
      * @param array<string, string>|null                  $formBody    application/x-www-form-urlencoded body, or null.
      * @param bool                                         $auth        When false, no Authorization header is sent.
      * @param list<int>                                    $acceptStatuses Non-2xx statuses to treat as success.
+     * @param array<string, string>                        $headers     Extra request headers (e.g. `Idempotency-Key`).
+     *                                                                   Cannot override `Authorization` or `Content-Type`.
      */
     public function __construct(
         public readonly string $method,
@@ -29,6 +31,7 @@ final class Request
         public readonly ?array $formBody = null,
         public readonly bool $auth = true,
         public readonly array $acceptStatuses = [],
+        public readonly array $headers = [],
     ) {
     }
 }

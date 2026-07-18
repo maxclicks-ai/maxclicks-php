@@ -26,12 +26,13 @@ final class RecordsResource
      *
      * @param array<string, mixed> $input Flat input; base fields and custom attribute keys.
      */
-    public function create(string $schema, array $input): Record
+    public function create(string $schema, array $input, ?string $idempotencyKey = null): Record
     {
         return $this->toRecord($this->http->request(new Request(
             method: 'POST',
             path: '/schemas/' . rawurlencode($schema) . '/records',
             body: $input,
+            headers: $idempotencyKey !== null ? ['Idempotency-Key' => $idempotencyKey] : [],
         )));
     }
 
@@ -40,12 +41,13 @@ final class RecordsResource
      *
      * @param array<string, mixed> $input
      */
-    public function upsert(string $schema, array $input): Record
+    public function upsert(string $schema, array $input, ?string $idempotencyKey = null): Record
     {
         return $this->toRecord($this->http->request(new Request(
             method: 'POST',
             path: '/schemas/' . rawurlencode($schema) . '/records/upsert',
             body: $input,
+            headers: $idempotencyKey !== null ? ['Idempotency-Key' => $idempotencyKey] : [],
         )));
     }
 

@@ -23,6 +23,7 @@
         "phpunit/phpunit": "^10.5",
         "phpstan/phpstan": "^1.11",
         "friendsofphp/php-cs-fixer": "^3.52",
+        "guzzlehttp/guzzle": "^7.5",
         "nyholm/psr7": "^1.8",
         "illuminate/support": "^10.0 || ^11.0",
         "illuminate/config": "^10.0 || ^11.0",

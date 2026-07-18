@@ -38,14 +38,15 @@ final class ErrorFactory
         $message = $error['message'] ?? self::defaultMessage($status);
         $code = $error['code'] ?? null;
         $type = $error['type'] ?? null;
+        $issues = $error['issues'] ?? null;
 
         return match (true) {
-            $status === 400 => new MaxclicksBadRequestException($message, $status, $code, $type, $headers, $body),
-            $status === 401 => new MaxclicksAuthenticationException($message, $status, $code, $type, $headers, $body),
-            $status === 403 => new MaxclicksPermissionException($message, $status, $code, $type, $headers, $body),
-            $status === 404 => new MaxclicksNotFoundException($message, $status, $code, $type, $headers, $body),
-            $status === 409 => new MaxclicksConflictException($message, $status, $code, $type, $headers, $body),
-            $status === 422 => new MaxclicksUnprocessableEntityException($message, $status, $code, $type, $headers, $body),
+            $status === 400 => new MaxclicksBadRequestException($message, $status, $code, $type, $headers, $body, $issues),
+            $status === 401 => new MaxclicksAuthenticationException($message, $status, $code, $type, $headers, $body, $issues),
+            $status === 403 => new MaxclicksPermissionException($message, $status, $code, $type, $headers, $body, $issues),
+            $status === 404 => new MaxclicksNotFoundException($message, $status, $code, $type, $headers, $body, $issues),
+            $status === 409 => new MaxclicksConflictException($message, $status, $code, $type, $headers, $body, $issues),
+            $status === 422 => new MaxclicksUnprocessableEntityException($message, $status, $code, $type, $headers, $body, $issues),
             $status === 429 => new MaxclicksRateLimitException(
                 $message,
                 $status,
@@ -54,18 +55,19 @@ final class ErrorFactory
                 $headers,
                 $body,
                 Retry::parseRetryAfterSeconds($headers['retry-after'] ?? null, $nowSeconds),
+                $issues,
             ),
-            $status >= 500 => new MaxclicksServerException($message, $status, $code, $type, $headers, $body),
-            default => new MaxclicksApiException($message, $status, $code, $type, $headers, $body),
+            $status >= 500 => new MaxclicksServerException($message, $status, $code, $type, $headers, $body, $issues),
+            default => new MaxclicksApiException($message, $status, $code, $type, $headers, $body, $issues),
         };
     }
 
     /**
-     * Extracts the Stripe-shaped `{ type, code, message }` from a response body.
+     * Extracts the Stripe-shaped `{ type, code, message, issues? }` from a response body.
      * The body is normally `{ error: {...} }` JSON; some endpoints (workflows.trigger)
      * return a plain-text error, which is wrapped here into the same shape.
      *
-     * @return array{type: ?string, code: ?string, message: string}|array{}
+     * @return array{type: ?string, code: ?string, message: string, issues: list<string>|null}|array{}
      */
     private static function extractError(mixed $body): array
     {
@@ -75,7 +77,7 @@ final class ErrorFactory
                 return [];
             }
 
-            return ['type' => 'invalid_request_error', 'code' => null, 'message' => $message];
+            return ['type' => 'invalid_request_error', 'code' => null, 'message' => $message, 'issues' => null];
         }
 
         if (is_array($body) && isset($body['error']) && is_array($body['error'])) {
@@ -86,11 +88,27 @@ final class ErrorFactory
                     'type' => isset($error['type']) && is_string($error['type']) ? $error['type'] : 'api_error',
                     'code' => isset($error['code']) && is_string($error['code']) ? $error['code'] : null,
                     'message' => $message,
+                    'issues' => self::extractIssues($error),
                 ];
             }
         }
 
         return [];
+    }
+
+    /**
+     * @param array<array-key, mixed> $error
+     * @return list<string>|null
+     */
+    private static function extractIssues(array $error): ?array
+    {
+        if (!isset($error['issues']) || !is_array($error['issues'])) {
+            return null;
+        }
+
+        $issues = array_values(array_filter($error['issues'], 'is_string'));
+
+        return $issues !== [] ? $issues : null;
     }
 
     private static function defaultMessage(int $status): string
