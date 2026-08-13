@@ -69,23 +69,6 @@ final class SegmentsResource
         return Segment::fromArray($data);
     }
 
-    /**
-     * Updates a segment. Supplying `requirements` regenerates the condition (an AI operation).
-     *
-     * @param array<string, mixed> $params name?, description?, requirements?
-     */
-    public function update(string $id, array $params): Segment
-    {
-        /** @var array<string, mixed> $data */
-        $data = $this->http->request(new Request(
-            method: 'PATCH',
-            path: '/segments/' . rawurlencode($id),
-            body: $params,
-        ));
-
-        return Segment::fromArray($data);
-    }
-
     /** Deletes a segment. */
     public function delete(string $id): Deleted
     {

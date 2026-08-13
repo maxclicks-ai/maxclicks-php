@@ -22,7 +22,8 @@ use Throwable;
 
 /**
  * The transport core: builds PSR-7 requests, sends them through a PSR-18 client,
- * retries retryable failures with backoff, and unwraps the API envelope.
+ * retries the failures {@see Retry::shouldRetry()} deems safe to replay, and
+ * unwraps the API envelope.
  *
  * @internal
  */
@@ -152,12 +153,13 @@ final class HttpClient
             // Rebuild the PSR-7 request each attempt so the body stream is fresh
             // (a stream consumed on a prior attempt would otherwise send empty).
             $httpRequest = $this->buildPsrRequest($request);
+            $hasIdempotencyKey = $httpRequest->hasHeader('Idempotency-Key');
 
             try {
                 $response = $this->client->sendRequest($httpRequest);
             } catch (Throwable $error) {
                 $transportError = $this->classifyTransportError($error);
-                if ($attempt < $this->config->maxRetries) {
+                if (Retry::shouldRetry($request->method, $hasIdempotencyKey, null) && $attempt < $this->config->maxRetries) {
                     ($this->sleeper)(Retry::backoffSeconds($attempt, $this->random));
                     $attempt++;
                     continue;
@@ -177,7 +179,7 @@ final class HttpClient
             $nowSeconds = (float) ($this->now)();
             $apiError = ErrorFactory::fromResponse($status, $parsed['body'], $parsed['headers'], $nowSeconds);
 
-            if (Retry::isRetryableStatus($status) && $attempt < $this->config->maxRetries) {
+            if (Retry::shouldRetry($request->method, $hasIdempotencyKey, $status) && $attempt < $this->config->maxRetries) {
                 $retryAfter = $apiError instanceof MaxclicksRateLimitException ? $apiError->retryAfterSeconds : null;
                 ($this->sleeper)($retryAfter ?? Retry::backoffSeconds($attempt, $this->random));
                 $attempt++;

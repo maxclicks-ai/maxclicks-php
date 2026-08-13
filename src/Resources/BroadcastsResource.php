@@ -7,14 +7,12 @@ namespace Maxclicks\Resources;
 use Maxclicks\Http\HttpClient;
 use Maxclicks\Http\Request;
 use Maxclicks\Models\Broadcast;
-use Maxclicks\Models\BroadcastAudienceGenerateResult;
 use Maxclicks\Models\BroadcastMetrics;
 use Maxclicks\Models\BroadcastRun;
-use Maxclicks\Models\Deleted;
 use Maxclicks\Pagination\Page;
 use Maxclicks\Pagination\Paginator;
 
-/** Create, schedule, and send mass broadcasts. */
+/** Schedule and send mass broadcasts. */
 final class BroadcastsResource
 {
     public function __construct(private readonly HttpClient $http)
@@ -39,24 +37,6 @@ final class BroadcastsResource
             $limit,
             $offset,
         );
-    }
-
-    /**
-     * Creates a broadcast.
-     *
-     * @param array<string, mixed> $params contactSchema, name?, description?, scheduledFor?, audience?, content?
-     */
-    public function create(array $params, ?string $idempotencyKey = null): Broadcast
-    {
-        /** @var array<string, mixed> $data */
-        $data = $this->http->request(new Request(
-            method: 'POST',
-            path: '/broadcasts',
-            body: $params,
-            headers: $idempotencyKey !== null ? ['Idempotency-Key' => $idempotencyKey] : [],
-        ));
-
-        return Broadcast::fromArray($data);
     }
 
     /** Fetches a broadcast by id. */
@@ -88,18 +68,6 @@ final class BroadcastsResource
         return Broadcast::fromArray($data);
     }
 
-    /** Deletes a broadcast. */
-    public function delete(string $id): Deleted
-    {
-        /** @var array<string, mixed> $data */
-        $data = $this->http->request(new Request(
-            method: 'DELETE',
-            path: '/broadcasts/' . rawurlencode($id),
-        ));
-
-        return Deleted::fromArray($data);
-    }
-
     /**
      * Sends the broadcast now, or schedules it. An empty body sends immediately.
      *
@@ -108,33 +76,17 @@ final class BroadcastsResource
      *
      * @param array<string, mixed> $params scheduledFor?
      */
-    public function send(string $id, array $params = []): Broadcast
+    public function send(string $id, array $params = [], ?string $idempotencyKey = null): Broadcast
     {
         /** @var array<string, mixed> $data */
         $data = $this->http->request(new Request(
             method: 'POST',
             path: '/broadcasts/' . rawurlencode($id) . '/send',
             body: $params === [] ? null : $params,
+            headers: $idempotencyKey !== null ? ['Idempotency-Key' => $idempotencyKey] : [],
         ));
 
         return Broadcast::fromArray($data);
-    }
-
-    /**
-     * Generates a custom-filter audience from natural-language requirements (an AI operation).
-     *
-     * @param array<string, mixed> $params requirements
-     */
-    public function generateAudience(string $id, array $params): BroadcastAudienceGenerateResult
-    {
-        /** @var array<string, mixed> $data */
-        $data = $this->http->request(new Request(
-            method: 'POST',
-            path: '/broadcasts/' . rawurlencode($id) . '/audience/generate',
-            body: $params,
-        ));
-
-        return BroadcastAudienceGenerateResult::fromArray($data);
     }
 
     /**

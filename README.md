@@ -87,7 +87,7 @@ $mc = new Maxclicks([
 | `apiKey`         | `MAXCLICKS_API_KEY` env          | Bearer token; sent on all but the public endpoints.         |
 | `baseUrl`        | `https://api.maxclicks.ai/v1`    | Use `Config::STAGE_BASE_URL` for staging.                   |
 | `timeout`        | `60.0` seconds                   | Honored by clients that support it; inject a configured client for strict control. |
-| `maxRetries`     | `2`                              | Retries on 429, 5xx, and transport/timeout errors.          |
+| `maxRetries`     | `2`                              | Extra attempts on 429, 5xx, and transport/timeout errors. Writes are only replayed when they carry an idempotency key (see [Retries](#retries)). |
 | `defaultHeaders` | `[]`                             | Merged into every request.                                  |
 | `onWarning`      | `null`                           | `fn(array $warnings, string $method, string $path)`.        |
 
@@ -128,8 +128,24 @@ try {
 | `MaxclicksTimeoutException`           | request timed out                                |
 | `MaxclicksConfigurationException`     | programmer error (e.g. missing API key)          |
 
+### Retries
+
 Retries use exponential backoff with full jitter (base 0.5s, cap 8s). When a
 `Retry-After` header is present on a 429, it is used as the delay floor.
+
+What gets retried is decided by whether a replay could duplicate a side effect:
+
+| Request                                     | Timeout / transport error | 5xx     | 429     |
+| ------------------------------------------- | ------------------------- | ------- | ------- |
+| `GET` (and other safe methods)              | retried                   | retried | retried |
+| Write carrying an `Idempotency-Key`         | retried                   | retried | retried |
+| Write without an `Idempotency-Key`          | not retried               | not retried | retried |
+
+A write with no idempotency key cannot be deduplicated by the server, so replaying
+it after a timeout could send the same email or create the same record twice; the
+error is raised instead. A 429 is the one safe exception, because the rate limiter
+rejects the request before it runs. Pass an idempotency key to any of the seven
+endpoints below to get full retry coverage on writes.
 
 Some 422s are validation gates rather than batch results. For example, sending a
 not-ready broadcast throws `MaxclicksUnprocessableEntityException` with `$e->issues`
@@ -173,7 +189,7 @@ Auto-pagination stops when `hasMore` is false or the offset would exceed 10000.
 ### Cursor pagination
 
 `events->list()` uses cursor pagination and returns a `Maxclicks\Pagination\CursorPage`,
-which behaves the same way — iterate it to walk every event, following `nextCursor`
+which behaves the same way: iterate it to walk every event, following `nextCursor`
 automatically:
 
 ```php
@@ -187,21 +203,22 @@ $page->pagination->nextCursor; // pass back as `cursor:` to resume later
 
 ## Idempotency
 
-Endpoints that create resources accept an optional idempotency key as their last
-argument. Replaying the same key is safe and never creates a duplicate:
+Seven write endpoints accept an optional idempotency key as their last argument.
+Replaying the same key is safe and never creates a duplicate:
 
 ```php
-$mc->broadcasts->create(
-    ['contactSchema' => 'students', 'name' => 'Launch'],
-    idempotencyKey: 'launch-2025-01',
+$mc->records->create(
+    'students',
+    ['email' => 'ada@example.com', 'firstName' => 'Ada'],
+    idempotencyKey: 'signup-2025-01',
 );
-$mc->domains->create(['name' => 'example.com'], idempotencyKey: 'add-example-com');
+$mc->templates->send('tpl_welcome', ['contact' => ['email' => 'ada@example.com']], 'welcome-ada');
 ```
 
-Supported on `schemas->create`, `records->create`, `records->upsert`, `imports->create`,
-`suppressions->batchCreate`, `suppressions->batchDelete`, `domains->create`,
-`senders->create`, `topics->create`, `broadcasts->create`, `templates->create`,
-`templates->duplicate`, `templates->send`, and `workflows->trigger`.
+Supported on `records->create`, `records->upsert`, `suppressions->batchCreate`,
+`suppressions->batchDelete`, `broadcasts->send`, `templates->send`, and
+`workflows->trigger`. These are exactly the operations the API marks as
+idempotency-aware; the key is also what makes a write safe for the SDK to retry.
 
 ## Warnings
 
@@ -212,80 +229,50 @@ header). Provide an `onWarning` callback to receive them. Paginated results also
 
 ## Resource surface
 
-The client covers the full Public API v1 surface (18 resource groups). `$idem` below
-marks an optional trailing `idempotencyKey` argument.
+The client covers the full Public API v1 surface. `$idem` below marks an optional
+trailing `idempotencyKey` argument.
 
 | Call | Description |
 | ---- | ----------- |
 | `me()` | Identify the calling API key. |
 | `schemas->list($type?, $limit?, $offset?)` | List schemas (type: `contact`/`object`/`event`, repeatable). |
-| `schemas->create($params, $idem?)` | Create a schema. |
 | `schemas->get($schema)` | Get a schema by id or slug. |
-| `schemas->update($schema, $params)` | Update a schema (type and slug are immutable). |
-| `schemas->delete($schema)` | Delete a schema. |
 | `attributes->list($schema, $limit?, $offset?)` | List a schema's attributes. |
-| `attributes->create($schema, $params)` | Create a custom attribute (`definition` or AI `requirements`). |
-| `attributes->get($schema, $attribute)` | Get an attribute (`base:<key>`, id, or key). |
-| `records->create($schema, $input)` | Create a record. |
-| `records->upsert($schema, $input)` | Create or update by identity. |
+| `records->create($schema, $input, $idem?)` | Create a record. |
+| `records->upsert($schema, $input, $idem?)` | Create or update by identity. |
 | `records->list($schema, $limit?, $offset?)` | List records. |
 | `records->get($schema, $id)` | Get a record. |
 | `records->update($schema, $id, $input)` | Patch a record. |
 | `records->delete($schema, $id)` | Delete a record. |
 | `records->auditTrail($schema, $id, $channel?, $limit?, $offset?)` | List a contact's consent audit trail. |
-| `imports->list($schema, $limit?, $offset?)` | List a schema's imports. |
-| `imports->create($schema, $params, $idem?)` | Start an async record import from a file URL. |
-| `imports->get($id)` | Get an import. |
-| `imports->downloadFailureLog($id)` | Download the failure log as raw CSV (string). |
-| `imports->cancel($id)` | Cancel a pending/running import. |
 | `suppressions->list($identifier?, $limit?, $offset?)` | List suppressions (admin key). |
 | `suppressions->create($identifier, $reason, $notes?)` | Suppress an email (admin key). |
 | `suppressions->batchCreate($suppressions, $idem?)` | Suppress up to 100 identifiers. |
 | `suppressions->batchDelete($ids, $idem?)` | Remove up to 100 suppressions. |
-| `suppressions->get($id)` | Get a suppression. |
 | `suppressions->delete($id)` | Remove a suppression. |
 | `events->list($schema, $from?, $to?, $cursor?, $limit?)` | List events (cursor pagination). |
 | `events->fire($schema, $input)` | Fire one event. |
 | `events->fireBatch($schema, $events, $onError?)` | Fire up to 500 events. |
-| `events->get($id)` | Get a fired event. |
 | `domains->list($limit?, $offset?)` | List domains. |
-| `domains->create($params, $idem?)` | Register a domain (admin key; returns DNS records). |
 | `domains->get($id)` | Get a domain with live DNS records. |
-| `domains->delete($id)` | Delete a domain (admin key). |
-| `domains->verify($id)` | Re-check DNS and refresh verification (admin key). |
 | `senders->list($limit?, $offset?)` | List sender profiles. |
-| `senders->create($params, $idem?)` | Create a sender profile. |
-| `senders->get($id)` | Get a sender. |
-| `senders->update($id, $params)` | Update a sender. |
-| `senders->delete($id)` | Delete a sender. |
 | `topics->list($limit?, $offset?)` | List communication topics. |
-| `topics->create($params, $idem?)` | Create a topic. |
 | `topics->get($id)` | Get a topic. |
-| `topics->update($id, $params)` | Update a topic (channel is immutable). |
-| `topics->delete($id, $force?)` | Delete a topic (`$force` bypasses the in-use check). |
 | `segments->list($limit?, $offset?)` | List segments. |
 | `segments->create($params)` | Create a segment from AI `requirements`. |
 | `segments->get($id)` | Get a segment. |
-| `segments->update($id, $params)` | Update a segment (`requirements` regenerates it). |
 | `segments->delete($id)` | Delete a segment. |
 | `segments->count($id)` | Get the segment's match count and schema total. |
 | `segments->listContacts($id, $limit?, $offset?)` | List contacts matching the segment. |
 | `broadcasts->list($limit?, $offset?)` | List broadcasts. |
-| `broadcasts->create($params, $idem?)` | Create a broadcast. |
 | `broadcasts->get($id)` | Get a broadcast. |
 | `broadcasts->update($id, $params)` | Update a broadcast (content not editable here). |
-| `broadcasts->delete($id)` | Delete a broadcast. |
-| `broadcasts->send($id, $params?)` | Send now or schedule (422 gate with `$e->issues`). |
-| `broadcasts->generateAudience($id, $params)` | Generate a custom-filter audience from AI `requirements`. |
+| `broadcasts->send($id, $params?, $idem?)` | Send now or schedule (422 gate with `$e->issues`). |
 | `broadcasts->listRuns($id, $limit?, $offset?)` | List per-recipient runs. |
 | `broadcasts->getMetrics($id)` | Get aggregated email metrics. |
 | `templates->list($limit?, $offset?)` | List templates. |
-| `templates->create($params, $idem?)` | Create a template. |
 | `templates->get($id)` | Get a template. |
-| `templates->update($id, $params)` | Update a template. |
-| `templates->delete($id)` | Delete a template. |
-| `templates->duplicate($id, $idem?)` | Duplicate a template. |
-| `templates->send($templateId, $data)` | Send a stored template. |
+| `templates->send($templateId, $data, $idem?)` | Send a stored template. |
 | `webhooks->create($params)` | Create a webhook (returns signing secret). |
 | `webhooks->list($limit?, $offset?)` | List webhooks. |
 | `webhooks->get($id)` | Get a webhook. |
@@ -294,15 +281,11 @@ marks an optional trailing `idempotencyKey` argument.
 | `webhooks->rotateSecret($id)` | Rotate the signing secret. |
 | `workflows->list($limit?, $offset?)` | List workflows. |
 | `workflows->get($id)` | Get a workflow. |
-| `workflows->delete($id)` | Delete a workflow. |
 | `workflows->pause($id)` | Pause a workflow. |
 | `workflows->unpause($id)` | Resume a workflow. |
 | `workflows->listRuns($id, $limit?, $offset?)` | List a workflow's runs. |
 | `workflows->getRun($id, $runId)` | Get a workflow run with step history. |
-| `workflows->trigger($reference, $body)` | Trigger a workflow's incoming-webhook step. |
-| `apiKeys->list($limit?, $offset?)` | List API keys (admin key). |
-| `apiKeys->create($params?)` | Create an API key (admin key; returns the secret once). |
-| `apiKeys->delete($id)` | Revoke an API key (admin key). |
+| `workflows->trigger($reference, $body, $idem?)` | Trigger a workflow's incoming-webhook step. |
 | `forms->submit($formId, $submission)` | Submit a public form (no auth). |
 | `forms->confirmDoubleOptIn($formId, $token)` | Confirm double opt-in (no auth, redirect). |
 | `emails->unsubscribeOneClick($emailId)` | RFC 8058 one-click unsubscribe (no auth, redirect). |
@@ -385,7 +368,7 @@ The client also falls back to `config/services.php` under the `maxclicks` key
 
 The Public API allows roughly **100 read requests/second** and **25 write
 requests/second** per key. The SDK automatically retries `429` responses honoring
-`Retry-After`.
+`Retry-After`, on reads and writes alike, since a rate-limited request never ran.
 
 ## Development
 

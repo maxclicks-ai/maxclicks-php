@@ -6,7 +6,6 @@ namespace Maxclicks\Resources;
 
 use Maxclicks\Http\HttpClient;
 use Maxclicks\Http\Request;
-use Maxclicks\Models\Deleted;
 use Maxclicks\Models\Workflow;
 use Maxclicks\Models\WorkflowRun;
 use Maxclicks\Pagination\Page;
@@ -49,18 +48,6 @@ final class WorkflowsResource
         ));
 
         return Workflow::fromArray($data);
-    }
-
-    /** Permanently deletes a workflow. */
-    public function delete(string $id): Deleted
-    {
-        /** @var array<string, mixed> $data */
-        $data = $this->http->request(new Request(
-            method: 'DELETE',
-            path: '/workflows/' . rawurlencode($id),
-        ));
-
-        return Deleted::fromArray($data);
     }
 
     /** Pauses a workflow. In-flight runs finish; no new runs start. */

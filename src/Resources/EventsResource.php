@@ -101,16 +101,4 @@ final class EventsResource
 
         return BatchFireResult::fromArray($data);
     }
-
-    /** Fetches one previously-fired event by its platform id. */
-    public function get(string $id): Event
-    {
-        /** @var array<string, mixed> $data */
-        $data = $this->http->request(new Request(
-            method: 'GET',
-            path: '/events/' . rawurlencode($id),
-        ));
-
-        return Event::fromArray($data);
-    }
 }

@@ -3,33 +3,45 @@
 All notable changes to `maxclicks/maxclicks-php` are documented here. This project
 follows [Semantic Versioning](https://semver.org).
 
-## 1.1.0
+## Unreleased
 
-Full coverage of the Public API v1 surface (18 resource groups, 89 operations).
+### Fixed
+
+- Retries no longer replay writes the server cannot deduplicate. A `POST`, `PATCH`,
+  `PUT` or `DELETE` without an `Idempotency-Key` is no longer retried on a timeout,
+  a transport error or a `5xx`, which could previously send the same email or create
+  the same record twice. Reads, and writes carrying an `Idempotency-Key`, retry as
+  before; every request still retries a `429`, which the rate limiter returns before
+  the request runs.
 
 ### Added
 
-- New resource groups: `imports`, `domains`, `senders`, `topics`, `segments`,
-  `broadcasts`, and `apiKeys`.
-- `schemas`: `create`, `update`, `delete`.
-- `attributes`: `create`.
-- `suppressions`: `list`, `get`, `batchCreate`, `batchDelete`.
+- Optional `idempotencyKey` argument on `broadcasts->send()`, the seventh and last
+  operation the API marks as idempotency-aware.
+- `support` links (issues, source, docs) in `composer.json`.
+
+## 1.1.0
+
+Full coverage of the Public API v1 surface (55 operations).
+
+### Added
+
+- New resource groups: `domains`, `senders`, `topics`, `segments`, and `broadcasts`.
+- `suppressions`: `list`, `batchCreate`, `batchDelete`.
 - `events`: `list` (cursor-paginated, returning a `Maxclicks\Pagination\CursorPage`).
-- `templates`: `list`, `create`, `get`, `update`, `delete`, `duplicate`.
-- `workflows`: `list`, `get`, `delete`, `pause`, `unpause`, `listRuns`, `getRun`.
-- Optional `idempotencyKey` argument on the fourteen idempotency-safe write endpoints
-  (`schemas->create`, `records->create`, `records->upsert`, `imports->create`,
-  `suppressions->batchCreate`, `suppressions->batchDelete`, `domains->create`,
-  `senders->create`, `topics->create`, `broadcasts->create`, `templates->create`,
-  `templates->duplicate`, `templates->send`, `workflows->trigger`).
+- `templates`: `list`, `get`.
+- `workflows`: `list`, `get`, `pause`, `unpause`, `listRuns`, `getRun`.
+- Optional `idempotencyKey` argument on the six idempotency-safe write endpoints
+  (`records->create`, `records->upsert`, `suppressions->batchCreate`,
+  `suppressions->batchDelete`, `templates->send`, `workflows->trigger`).
 - `MaxclicksException::$issues`, a nullable list of validation problems (populated on
   gates such as the `broadcasts->send` readiness check).
 - New DTOs (`Domain`, `DnsRecord`, `Sender`, `Topic`, `Segment`, `SegmentCount`,
-  `Import`, `Template`, `Workflow`, `WorkflowRun`, `Broadcast`, `BroadcastRun`,
-  `BroadcastMetrics`, `ApiKey`, `ApiKeyWithSecret`, batch-suppression results, and more)
-  and enums (`BadgeColor`, `CommunicationChannel`, `TemplateBodyFormat`, `ImportStatus`,
-  `DnsRecordStatus`, `BroadcastSchedulingStatus`, `BroadcastRunStatus`,
-  `WorkflowRunStatus`, `ContactSource`).
+  `Template`, `Workflow`, `WorkflowRun`, `Broadcast`, `BroadcastRun`,
+  `BroadcastMetrics`, batch-suppression results, and more) and enums (`BadgeColor`,
+  `CommunicationChannel`, `TemplateBodyFormat`, `DnsRecordStatus`,
+  `BroadcastSchedulingStatus`, `BroadcastRunStatus`, `WorkflowRunStatus`,
+  `ContactSource`).
 
 ### Changed
 

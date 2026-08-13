@@ -108,18 +108,6 @@ final class SuppressionsResource
         return SuppressionBatchDeleteResult::fromArray($data);
     }
 
-    /** Fetches a single suppression by id. */
-    public function get(string $id): Suppression
-    {
-        /** @var array<string, mixed> $data */
-        $data = $this->http->request(new Request(
-            method: 'GET',
-            path: '/contacts/suppressions/' . rawurlencode($id),
-        ));
-
-        return Suppression::fromArray($data);
-    }
-
     /** Removes a suppression by id, re-allowing communication to that identifier. */
     public function delete(string $id): Deleted
     {
